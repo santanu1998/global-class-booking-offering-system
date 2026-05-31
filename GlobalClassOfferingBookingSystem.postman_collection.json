@@ -1,0 +1,1555 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Global Class Offering Booking System",
+    "description": "Complete API collection for the Global Class Offering Booking System. Covers all Teacher and Parent APIs including happy paths, validation errors, conflict detection, timezone handling, and concurrency scenarios.\n\n## Setup\n1. Set the `baseUrl` variable to `http://localhost:8080`\n2. Run requests in the suggested order (Teacher → Course → Offering → Session → Parent → Book)\n3. Swagger UI is available at `{{baseUrl}}/swagger-ui.html`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Base URL of the running Spring Boot application"
+    },
+    {
+      "key": "teacherId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after creating a teacher"
+    },
+    {
+      "key": "teacherId2",
+      "value": "2",
+      "type": "string",
+      "description": "Second teacher ID for cross-teacher validation tests"
+    },
+    {
+      "key": "courseId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after creating a course"
+    },
+    {
+      "key": "offeringId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after creating an offering"
+    },
+    {
+      "key": "offeringId2",
+      "value": "2",
+      "type": "string",
+      "description": "Second offering ID for conflict detection tests"
+    },
+    {
+      "key": "sessionId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after adding a session"
+    },
+    {
+      "key": "parentId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after creating a parent"
+    },
+    {
+      "key": "bookingId",
+      "value": "1",
+      "type": "string",
+      "description": "Auto-populated after booking an offering"
+    }
+  ],
+  "item": [
+    {
+      "name": "🎓 Teacher APIs",
+      "description": "Endpoints for teachers to manage their profiles, courses, offerings, and sessions.",
+      "item": [
+        {
+          "name": "1. Create Teacher",
+          "item": [
+            {
+              "name": "✅ Create Teacher - IST (India)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response has teacher data', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.true;",
+                      "    pm.expect(json.data).to.have.property('id');",
+                      "    pm.expect(json.data.timezone).to.eql('Asia/Kolkata');",
+                      "    pm.collectionVariables.set('teacherId', json.data.id);",
+                      "    console.log('Teacher created with ID:', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Rajesh Kumar\",\n  \"email\": \"rajesh.kumar@undoschool.com\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] },
+                "description": "Creates a teacher located in India (IST, UTC+5:30). The timezone is stored and used when the teacher adds sessions — all session times the teacher provides are interpreted in this timezone."
+              }
+            },
+            {
+              "name": "✅ Create Teacher - EST (New York)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Teacher created with correct timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.timezone).to.eql('America/New_York');",
+                      "    pm.collectionVariables.set('teacherId2', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sarah Johnson\",\n  \"email\": \"sarah.johnson@undoschool.com\",\n  \"timezone\": \"America/New_York\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] },
+                "description": "Creates a second teacher in New York (EST/EDT). Useful for cross-timezone session display testing."
+              }
+            },
+            {
+              "name": "❌ Create Teacher - Duplicate Email",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Error message mentions duplicate email', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.false;",
+                      "    pm.expect(json.message).to.include('already exists');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Rajesh Kumar Duplicate\",\n  \"email\": \"rajesh.kumar@undoschool.com\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] },
+                "description": "Attempting to register a teacher with an email that already exists should return 409 Conflict."
+              }
+            },
+            {
+              "name": "❌ Create Teacher - Invalid Timezone",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Error mentions invalid timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.false;",
+                      "    pm.expect(json.message).to.include('timezone');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bad Timezone Teacher\",\n  \"email\": \"bad.timezone@example.com\",\n  \"timezone\": \"India/Calcutta_Invalid\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] },
+                "description": "Non-IANA timezone string should fail with a 400 error."
+              }
+            },
+            {
+              "name": "❌ Create Teacher - Missing Required Fields",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Validation errors are returned', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.false;",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/teachers", "host": ["{{baseUrl}}"], "path": ["api", "teachers"] },
+                "description": "Empty name, invalid email, and missing timezone should all trigger validation errors."
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Get Teacher",
+          "item": [
+            {
+              "name": "✅ Get Teacher by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Teacher data returned correctly', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.true;",
+                      "    pm.expect(json.data).to.have.property('id');",
+                      "    pm.expect(json.data).to.have.property('email');",
+                      "    pm.expect(json.data).to.have.property('timezone');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}"]
+                },
+                "description": "Fetches teacher profile including name, email, and registered timezone."
+              }
+            },
+            {
+              "name": "❌ Get Teacher - Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Error message is meaningful', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.success).to.be.false;",
+                      "    pm.expect(json.message).to.include('not found');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/99999",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "99999"]
+                },
+                "description": "Non-existent teacher ID should return 404."
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Create Course",
+          "item": [
+            {
+              "name": "✅ Create Course - Python Coding",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Course linked to correct teacher', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.teacherId).to.eql(parseInt(pm.collectionVariables.get('teacherId')));",
+                      "    pm.collectionVariables.set('courseId', json.data.id);",
+                      "    console.log('Course created with ID:', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Python Coding\",\n  \"description\": \"Learn Python from scratch — variables, loops, functions, and small projects.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/courses",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "courses"]
+                },
+                "description": "Creates a course under the specified teacher. The courseId is saved for the next steps."
+              }
+            },
+            {
+              "name": "✅ Create Course - Art Drawing",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Art course created', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.name).to.eql('Art Drawing Class');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Art Drawing Class\",\n  \"description\": \"Beginner-friendly drawing lessons covering sketching, shading, and color theory.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/courses",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "courses"]
+                }
+              }
+            },
+            {
+              "name": "❌ Create Course - Missing Name",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"\",\n  \"description\": \"Course with blank name\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/courses",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "courses"]
+                },
+                "description": "Course name is required — blank name should fail validation."
+              }
+            },
+            {
+              "name": "❌ Create Course - Teacher Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ghost Course\",\n  \"description\": \"Course for a non-existent teacher\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/99999/courses",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "99999", "courses"]
+                },
+                "description": "Creating a course for a non-existent teacher should return 404."
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Create Offering",
+          "item": [
+            {
+              "name": "✅ Create Offering - Saturday Batch (with capacity)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Offering has correct status and enrollment', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.status).to.eql('ACTIVE');",
+                      "    pm.expect(json.data.currentEnrollment).to.eql(0);",
+                      "    pm.expect(json.data.maxCapacity).to.eql(20);",
+                      "    pm.collectionVariables.set('offeringId', json.data.id);",
+                      "    console.log('Offering created with ID:', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": {{courseId}},\n  \"name\": \"Saturday Batch\",\n  \"description\": \"8-week Python course every Saturday evening\",\n  \"maxCapacity\": 20\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "offerings"]
+                },
+                "description": "Creates the 'Saturday Batch' offering with a capacity of 20. The offeringId is auto-saved for subsequent requests."
+              }
+            },
+            {
+              "name": "✅ Create Offering - Summer Camp (unlimited capacity)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Offering has null maxCapacity = unlimited', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.maxCapacity).to.be.null;",
+                      "    pm.collectionVariables.set('offeringId2', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": {{courseId}},\n  \"name\": \"Summer Camp Weekday Batch\",\n  \"description\": \"Mon–Fri, 5 PM–6 PM for one week. Open to all — no capacity limit.\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "offerings"]
+                },
+                "description": "Creates a summer camp offering without a capacity limit (maxCapacity omitted → unlimited)."
+              }
+            },
+            {
+              "name": "❌ Create Offering - Course Belongs to Different Teacher",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Error says course does not belong to teacher', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('does not belong');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": {{courseId}},\n  \"name\": \"Unauthorized Offering\",\n  \"description\": \"Teacher 2 trying to create an offering for Teacher 1's course\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId2}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId2}}", "offerings"]
+                },
+                "description": "Teacher 2 cannot create an offering for a course owned by Teacher 1. Expects 400."
+              }
+            },
+            {
+              "name": "❌ Create Offering - Invalid Max Capacity",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": {{courseId}},\n  \"name\": \"Zero Capacity Batch\",\n  \"maxCapacity\": 0\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "offerings"]
+                },
+                "description": "maxCapacity must be at least 1 if provided. Zero or negative values are rejected."
+              }
+            },
+            {
+              "name": "❌ Create Offering - Missing Course ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Orphan Offering\",\n  \"description\": \"No courseId provided\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "offerings"]
+                },
+                "description": "courseId is required — missing it triggers validation failure."
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Add Sessions",
+          "item": [
+            {
+              "name": "✅ Add Session 1 - Saturday Batch Week 1",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Session has UTC and local time', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property('startTimeUtc');",
+                      "    pm.expect(json.data).to.have.property('startTimeLocal');",
+                      "    pm.expect(json.data).to.have.property('displayTimezone');",
+                      "    pm.collectionVariables.set('sessionId', json.data.id);",
+                      "    console.log('Session UTC start:', json.data.startTimeUtc);",
+                      "    console.log('Session local start:', json.data.startTimeLocal);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-06-07T18:00:00\",\n  \"endDateTime\": \"2025-06-07T19:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId}}", "sessions"]
+                },
+                "description": "Teacher in IST (Asia/Kolkata = UTC+5:30) enters 6 PM local time. System stores as 12:30 UTC. Session 1 of 8 for the Saturday Batch."
+              }
+            },
+            {
+              "name": "✅ Add Session 2 - Saturday Batch Week 2",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-06-14T18:00:00\",\n  \"endDateTime\": \"2025-06-14T19:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId}}", "sessions"]
+                },
+                "description": "Session 2 — one week after session 1, same time slot."
+              }
+            },
+            {
+              "name": "✅ Add Session 3 - Saturday Batch Week 3",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-06-21T18:00:00\",\n  \"endDateTime\": \"2025-06-21T19:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId}}", "sessions"]
+                }
+              }
+            },
+            {
+              "name": "✅ Add Session to Summer Camp - Monday",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-06-14T17:00:00\",\n  \"endDateTime\": \"2025-06-14T18:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId2}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId2}}", "sessions"]
+                },
+                "description": "Summer Camp: June 14 @ 5 PM IST. This overlaps with Saturday Batch Week 2 at 6 PM IST — used later to test conflict detection."
+              }
+            },
+            {
+              "name": "❌ Add Session - End Time Before Start Time",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Error says end must be after start', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('after start time');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-07-05T19:00:00\",\n  \"endDateTime\": \"2025-07-05T18:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId}}", "sessions"]
+                },
+                "description": "endDateTime is before startDateTime — should be rejected."
+              }
+            },
+            {
+              "name": "❌ Add Session - Invalid DateTime Format",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"06/07/2025 6:00 PM\",\n  \"endDateTime\": \"06/07/2025 7:00 PM\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId}}", "offerings", "{{offeringId}}", "sessions"]
+                },
+                "description": "Dates must be in yyyy-MM-ddTHH:mm:ss format. This US date format should fail pattern validation."
+              }
+            },
+            {
+              "name": "❌ Add Session - Wrong Teacher (Authorization Check)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Error says offering does not belong to this teacher', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('does not belong');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"startDateTime\": \"2025-07-05T18:00:00\",\n  \"endDateTime\": \"2025-07-05T19:00:00\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId2}}/offerings/{{offeringId}}/sessions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "teachers", "{{teacherId2}}", "offerings", "{{offeringId}}", "sessions"]
+                },
+                "description": "Teacher 2 cannot add sessions to Teacher 1's offering."
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Get Teacher Offerings",
+          "item": [
+            {
+              "name": "✅ Get Teacher Offerings (sessions in teacher's TZ)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Sessions show local time for teacher timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.be.an('array');",
+                      "    if (json.data.length > 0 && json.data[0].sessions.length > 0) {",
+                      "        var session = json.data[0].sessions[0];",
+                      "        pm.expect(session).to.have.property('startTimeLocal');",
+                      "        pm.expect(session.displayTimezone).to.eql('Asia/Kolkata');",
+                      "        console.log('Session shown in IST:', session.startTimeLocal);",
+                      "    }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId}}", "offerings"]
+                },
+                "description": "Returns all offerings created by this teacher. Sessions are displayed in the teacher's own registered timezone (Asia/Kolkata)."
+              }
+            },
+            {
+              "name": "✅ Get Teacher Offerings - Teacher with No Offerings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Returns empty list not an error', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.be.an('array');",
+                      "    pm.expect(json.data).to.have.lengthOf(0);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/teachers/{{teacherId2}}/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "teachers", "{{teacherId2}}", "offerings"]
+                },
+                "description": "Teacher 2 has no offerings yet — should return an empty array, not an error."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "👨‍👩‍👧 Parent APIs",
+      "description": "Endpoints for parents/students to register, browse offerings, book, and view bookings.",
+      "item": [
+        {
+          "name": "7. Register Parent",
+          "item": [
+            {
+              "name": "✅ Create Parent - IST (India)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Parent created with correct timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.timezone).to.eql('Asia/Kolkata');",
+                      "    pm.collectionVariables.set('parentId', json.data.id);",
+                      "    console.log('Parent created with ID:', json.data.id);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Priya Sharma\",\n  \"email\": \"priya.sharma@example.com\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/parents", "host": ["{{baseUrl}}"], "path": ["api", "parents"] },
+                "description": "Registers a parent in India timezone. This parentId is used for all booking tests."
+              }
+            },
+            {
+              "name": "✅ Create Parent - EST (New York)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"timezone\": \"America/New_York\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/parents", "host": ["{{baseUrl}}"], "path": ["api", "parents"] },
+                "description": "Registers a parent in the US (EST). Session display times will be in Eastern time."
+              }
+            },
+            {
+              "name": "❌ Create Parent - Duplicate Email",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Priya Sharma Copy\",\n  \"email\": \"priya.sharma@example.com\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/parents", "host": ["{{baseUrl}}"], "path": ["api", "parents"] },
+                "description": "Same email as first parent — should return 409."
+              }
+            },
+            {
+              "name": "❌ Create Parent - Invalid Email Format",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bad Email User\",\n  \"email\": \"not-an-email-address\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+                },
+                "url": { "raw": "{{baseUrl}}/api/parents", "host": ["{{baseUrl}}"], "path": ["api", "parents"] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Get Parent Profile",
+          "item": [
+            {
+              "name": "✅ Get Parent by ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Parent data returned', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property('id');",
+                      "    pm.expect(json.data).to.have.property('timezone');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}"]
+                }
+              }
+            },
+            {
+              "name": "❌ Get Parent - Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/99999",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "99999"]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Get Available Offerings",
+          "item": [
+            {
+              "name": "✅ Get Offerings - Default UTC",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Returns ACTIVE offerings only', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.be.an('array');",
+                      "    json.data.forEach(function(offering) {",
+                      "        pm.expect(offering.status).to.eql('ACTIVE');",
+                      "    });",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/offerings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "offerings"]
+                },
+                "description": "No timezone specified — sessions default to UTC."
+              }
+            },
+            {
+              "name": "✅ Get Offerings - IST Timezone (Asia/Kolkata)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Sessions displayed in IST', function () {",
+                      "    var json = pm.response.json();",
+                      "    if (json.data.length > 0 && json.data[0].sessions.length > 0) {",
+                      "        var s = json.data[0].sessions[0];",
+                      "        pm.expect(s.displayTimezone).to.eql('Asia/Kolkata');",
+                      "        console.log('IST session time:', s.startTimeLocal);",
+                      "    }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/offerings?timezone=Asia/Kolkata",
+                  "host": ["{{baseUrl}}"], "path": ["api", "offerings"],
+                  "query": [{ "key": "timezone", "value": "Asia/Kolkata" }]
+                },
+                "description": "Parent in India views sessions in IST. UTC times are converted to IST (+5:30) automatically."
+              }
+            },
+            {
+              "name": "✅ Get Offerings - EST Timezone (America/New_York)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Sessions displayed in EST', function () {",
+                      "    var json = pm.response.json();",
+                      "    if (json.data.length > 0 && json.data[0].sessions.length > 0) {",
+                      "        var s = json.data[0].sessions[0];",
+                      "        pm.expect(s.displayTimezone).to.eql('America/New_York');",
+                      "        console.log('EST session time:', s.startTimeLocal);",
+                      "    }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/offerings?timezone=America/New_York",
+                  "host": ["{{baseUrl}}"], "path": ["api", "offerings"],
+                  "query": [{ "key": "timezone", "value": "America/New_York" }]
+                },
+                "description": "Parent in New York sees sessions in Eastern Time. Demonstrates cross-timezone conversion."
+              }
+            },
+            {
+              "name": "✅ Get Offerings - London (Europe/London)",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/offerings?timezone=Europe/London",
+                  "host": ["{{baseUrl}}"], "path": ["api", "offerings"],
+                  "query": [{ "key": "timezone", "value": "Europe/London" }]
+                },
+                "description": "Demonstrates timezone conversion for a UK-based parent."
+              }
+            },
+            {
+              "name": "❌ Get Offerings - Invalid Timezone",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Error mentions invalid timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('timezone');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/offerings?timezone=Not/ATimezone",
+                  "host": ["{{baseUrl}}"], "path": ["api", "offerings"],
+                  "query": [{ "key": "timezone", "value": "Not/ATimezone" }]
+                },
+                "description": "Invalid IANA timezone string should return 400."
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Book Offering",
+          "item": [
+            {
+              "name": "✅ Book Offering - First Successful Booking",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Booking is confirmed with all session details', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data.status).to.eql('CONFIRMED');",
+                      "    pm.expect(json.data.sessions).to.be.an('array').with.lengthOf.above(0);",
+                      "    pm.expect(json.data.sessions[0]).to.have.property('startTimeLocal');",
+                      "    pm.collectionVariables.set('bookingId', json.data.id);",
+                      "    console.log('Booking ID:', json.data.id);",
+                      "    console.log('Sessions booked:', json.data.sessions.length);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeringId\": {{offeringId}}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "Books the Saturday Batch. All 3 sessions are locked. Session times returned in parent's registered timezone (Asia/Kolkata)."
+              }
+            },
+            {
+              "name": "❌ Book Offering - Duplicate Booking (same offering again)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Error says already booked', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('already booked');",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeringId\": {{offeringId}}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "Booking the same offering twice should return 409. The parent already has a CONFIRMED booking for this offering."
+              }
+            },
+            {
+              "name": "❌ Book Offering - Time Conflict (overlapping session)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Error mentions schedule overlap', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.message).to.include('overlap');",
+                      "    console.log('Conflict error:', json.message);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeringId\": {{offeringId2}}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "Summer Camp has a session on June 14 at 5 PM IST which overlaps with Saturday Batch Week 2 at 6 PM IST. Since the parent already booked the Saturday Batch, this should return 409 Conflict."
+              }
+            },
+            {
+              "name": "❌ Book Offering - Parent Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeringId\": {{offeringId}}\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/99999/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "99999", "bookings"]
+                },
+                "description": "Booking for a non-existent parent should return 404."
+              }
+            },
+            {
+              "name": "❌ Book Offering - Offering Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeringId\": 99999\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "Booking a non-existent offering should return 404."
+              }
+            },
+            {
+              "name": "❌ Book Offering - Missing offeringId",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "offeringId is required — empty body should fail validation."
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Get Parent Bookings",
+          "item": [
+            {
+              "name": "✅ Get Bookings - Sessions in Parent's Timezone",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Bookings returned with session times in parent timezone', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.be.an('array');",
+                      "    if (json.data.length > 0) {",
+                      "        var booking = json.data[0];",
+                      "        pm.expect(booking).to.have.property('offeringName');",
+                      "        pm.expect(booking).to.have.property('sessions');",
+                      "        pm.expect(booking.sessions.length).to.be.above(0);",
+                      "        var session = booking.sessions[0];",
+                      "        pm.expect(session.displayTimezone).to.eql('Asia/Kolkata');",
+                      "        console.log('Booking count:', json.data.length);",
+                      "        console.log('First session local time:', session.startTimeLocal);",
+                      "    }",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/{{parentId}}/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "{{parentId}}", "bookings"]
+                },
+                "description": "Returns all confirmed bookings for the parent. Sessions are shown in the parent's registered timezone (Asia/Kolkata). Both UTC and local times are included in each session."
+              }
+            },
+            {
+              "name": "✅ Get Bookings - Parent with No Bookings",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Returns empty list', function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.be.an('array');",
+                      "    pm.expect(json.data).to.have.lengthOf(0);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/2/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "2", "bookings"]
+                },
+                "description": "John Doe (parent 2) has not booked anything yet — should return an empty list."
+              }
+            },
+            {
+              "name": "❌ Get Bookings - Parent Not Found",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/parents/99999/bookings",
+                  "host": ["{{baseUrl}}"], "path": ["api", "parents", "99999", "bookings"]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "🔄 Concurrency & Edge Case Scenarios",
+      "description": "Scenarios to manually verify or simulate concurrency and boundary conditions.",
+      "item": [
+        {
+          "name": "Concurrent Booking Simulation - Request A (fire both rapidly)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offeringId\": {{offeringId2}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/parents/2/bookings",
+              "host": ["{{baseUrl}}"], "path": ["api", "parents", "2", "bookings"]
+            },
+            "description": "Step 1 of concurrent booking simulation. Send this and the next request simultaneously (use Postman Runner or two browser tabs). Only one should succeed due to pessimistic lock."
+          }
+        },
+        {
+          "name": "Concurrent Booking Simulation - Request B (fire both rapidly)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offeringId\": {{offeringId2}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/parents/2/bookings",
+              "host": ["{{baseUrl}}"], "path": ["api", "parents", "2", "bookings"]
+            },
+            "description": "Step 2 of concurrent booking simulation. Fire this at the same time as Request A. The second one should receive 409 (duplicate booking) because the parent row is locked."
+          }
+        },
+        {
+          "name": "✅ Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('App is UP', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('UP');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": ["{{baseUrl}}"], "path": ["actuator", "health"]
+            },
+            "description": "Spring Boot Actuator health endpoint. Verifies the application is running and the database connection is healthy."
+          }
+        },
+        {
+          "name": "✅ Swagger UI (OpenAPI)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/swagger-ui.html",
+              "host": ["{{baseUrl}}"], "path": ["swagger-ui.html"]
+            },
+            "description": "Opens the Swagger UI for interactive API exploration. Should redirect and render the full OpenAPI documentation."
+          }
+        },
+        {
+          "name": "✅ OpenAPI JSON Spec",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/v3/api-docs",
+              "host": ["{{baseUrl}}"], "path": ["v3", "api-docs"]
+            },
+            "description": "Downloads the raw OpenAPI 3.0 JSON spec. Can be imported into other API tools."
+          }
+        }
+      ]
+    }
+  ]
+}
